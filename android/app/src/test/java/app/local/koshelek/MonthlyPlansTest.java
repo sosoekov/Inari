@@ -45,4 +45,24 @@ public class MonthlyPlansTest {
   assertEquals(0,new MonthlyPlans(data,month.minusMonths(1)).total);
   assertEquals(70000,new MonthlyPlans(data,month.plusMonths(1)).total);
  }
+
+ @Test public void recurringIncludesPaidAndOnlyActiveRowsInDayOrder()throws Exception{
+  JSONArray data=new JSONArray().put(row(2,id-1,31,900)).put(row(2,id,0,50))
+   .put(row(2,id,11,400).put(id)).put(row(2,id,1,100))
+   .put(row(2,id+1,2,500)).put(row(2,id-1,3,200).put(4,id))
+   .put(row(5,id,7,300)).put(row(0,id,1,90));
+  Forecast.init(data,month.atDay(15),100000);
+  MonthlyPlans payments=new MonthlyPlans(data,month,true);
+  assertEquals(Arrays.asList(3,2,0,1),payments.indices);
+  assertEquals(1450,payments.total);
+  assertEquals(1950,new MonthlyPlans(data,month.plusMonths(1),true).total);
+  assertEquals(0,new MonthlyPlans(data,month.minusMonths(2),true).total);
+ }
+ @Test public void recurringUsesLastDayOfFebruary(){
+  JSONArray data=new JSONArray().put(row(2,id,31,120)).put(row(2,id,28,30)).put(row(2,id,1,50));
+  MonthlyPlans payments=new MonthlyPlans(data,month.plusMonths(1),true);
+  assertEquals(Arrays.asList(2,1,0),payments.indices);
+  assertEquals(29,Forecast.day(data.optJSONArray(0),month.plusMonths(1)));
+  assertEquals(200,payments.total);
+ }
 }

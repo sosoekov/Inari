@@ -384,17 +384,15 @@ public class Main extends Activity {
   LinearLayout row=box(card,true,0,0);grow(label(row,name,15,ink));label(row,value,17,value.startsWith("-")?red:ink);
  }
  void section(boolean recurring){
-  List<Integer> rows=new ArrayList<>();
-  if(!recurring){
-   MonthlyPlans plans=new MonthlyPlans(data,month);
-   pair(box(page,false,lavender,12),"Итого по планам",money(plans.total));
-   rows.addAll(plans.indices);
-  }
+  MonthlyPlans plans=new MonthlyPlans(data,month,recurring);
+  pair(box(page,false,lavender,12),recurring?"Итого за месяц":"Итого по планам",money(plans.total));
+  List<Integer> rows=new ArrayList<>(plans.indices);
   int planCount=rows.size();
-  for(int i=data.length()-1;i>=0;i--){
-   JSONArray r=data.optJSONArray(i);int type=r.optInt(0);
-   if(type==3||type==4||type==5||!visible(r)||(type==2)!=recurring)continue;
-   rows.add(i);
+  if(!recurring){
+   for(int i=data.length()-1;i>=0;i--){
+    JSONArray r=data.optJSONArray(i);int type=r.optInt(0);
+    if((type==0||type==1)&&visible(r))rows.add(i);
+   }
   }
   for(int pos=0;pos<rows.size();pos++){
    if(!recurring&&pos==planCount)label(box(page,false,0,0),"Операции",18,ink).setTypeface(subheading);
