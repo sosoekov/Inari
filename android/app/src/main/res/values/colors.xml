@@ -1,0 +1,10 @@
+<resources>
+<color name="lilac">#AF99DC</color>
+<style name="Inari" parent="@android:style/Theme.Material.Light.NoActionBar">
+<item name="android:colorAccent">#6151BF</item>
+<item name="android:colorPrimary">#EEE7FB</item>
+<item name="android:statusBarColor">#FFF9F6</item>
+<item name="android:navigationBarColor">#FFFFFF</item>
+<item name="android:windowBackground">#FFF9F6</item>
+</style>
+</resources>
