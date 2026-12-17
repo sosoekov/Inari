@@ -12,17 +12,17 @@ public class CheckTest {
  assert Forecast.paid(r,m);
  r.put(5,31);
  a.getJSONArray(2).put(3,1000);
- assert Forecast.balance(a,today,today)==70000;
+ assert Forecast.balance(a,today,today)==69000;
  r.remove(6);
- assert Forecast.balance(a,today,today.plusDays(3))==97000;
- assert Forecast.balance(a,today,today.plusDays(4))==66000;
+ assert Forecast.balance(a,today,today.plusDays(3))==96000;
+ assert Forecast.balance(a,today,today.plusDays(4))==65000;
  a.put(new JSONArray().put(5).put(m).put("plan").put(20000).put(99999).put(27));
- assert Forecast.balance(a,today,today.plusDays(1))==99000;
- assert Forecast.balance(a,today,today.plusDays(2))==78000;
+ assert Forecast.balance(a,today,today.plusDays(1))==98000;
+ assert Forecast.balance(a,today,today.plusDays(2))==77000;
  a.getJSONArray(3).put(0,0);
- assert Forecast.balance(a,today,today.plusDays(2))==78000;
+ assert Forecast.balance(a,today,today.plusDays(2))==77000;
  a.remove(3);
- assert Forecast.balance(a,today,today.plusDays(5))==65000;
- assert Forecast.balance(a,today,today.plusDays(35))==5000;
+ assert Forecast.balance(a,today,today.plusDays(5))==64000;
+ assert Forecast.balance(a,today,today.plusDays(35))==4000;
  System.out.println("OK");
  }}

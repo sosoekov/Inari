@@ -316,7 +316,7 @@ public class Main extends Activity {
    return body;
   }
   LocalDate today=LocalDate.now(),from=Forecast.start(a);
-  long out=0,due=0,limit=0,spentToday=0;int idx=-1;
+  long out=0,due=0,limit=0;int idx=-1;
   for(int i=0;i<data.length();i++){
    JSONArray r=data.optJSONArray(i);if(!visible(r))continue;
    long v=r.optLong(3);int t=r.optInt(0);
@@ -325,7 +325,7 @@ public class Main extends Activity {
    LocalDate when=month.atDay(Forecast.day(r,month));
    if(t==5||t==2&&!paid(r)||when.isAfter(today)&&t!=2)due+=v;
    else out+=v;
-   if(t==0&&when.equals(today))spentToday+=v;
+
   }
   long daily=data.optJSONArray(settings()).optLong(3);
   final int pos=idx;
@@ -340,24 +340,20 @@ public class Main extends Activity {
    if(month.equals(YearMonth.now())){
     label(box(page,false,0,0),"На сегодня",18,ink).setTypeface(subheading);
     LinearLayout current=box(page,false,white,14);
-    pair(current,"На вечер",projection(today));
-    pair(current,"На покупки",daily>0?money(daily-spentToday):"Без лимита");
+    pair(current,"Текущий баланс",money(Forecast.current(data,today)));
+    pair(current,"На покупки",daily>0?money(Forecast.remaining(data,today)):"Без лимита");
+    pair(current,"Прогноз на вечер",projection(today));
    }
    section(false);
   }else if(tab==1)calendarPage(body);
   else if(tab==2)section(true);
-  else if(tab==3){
+  else if(tab==3)section(false);
+  else{
 
-   for(int type:new int[]{1,0,5}){
-    final int t=type;
-    button(box(page,false,0,0),t==1?"Доход":t==0?"Расход":"Запланировать расход",t==1?white:ink,t==1?accent:white,()->edit(t,-1));
-   }
-   section(false);
-  }else{
 
    button(box(page,false,0,0),"Лимит расходов · "+title+"\n"+(idx<0?"Задать":money(limit)),ink,white,()->edit(3,pos));
    button(box(page,false,0,0),"Ежедневный лимит\n"+(daily==0?"Задать":money(daily)),ink,white,()->edit(4,settings()));
-   label(page,"Дневной лимит общий для всех месяцев. В прогнозе он вычитается с завтрашнего дня дополнительно к планам и подпискам.",14,grey);
+   label(page,"Из прогноза вычитается остаток лимита на сегодня и полный лимит на каждый следующий день. Планы и подписки учитываются отдельно.",14,grey);
    button(box(page,false,0,0),"Начальный баланс · "+from.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))+"\n"+money(a.optLong(3)),ink,white,()->correct(a));
    Updates.menu(this,page);
   }
@@ -385,7 +381,8 @@ public class Main extends Activity {
  }
  void section(boolean recurring){
   MonthlyPlans plans=new MonthlyPlans(data,month,recurring);
-  if(recurring||tab==3)pair(box(page,false,lavender,12),recurring?"Итого за месяц":"Итого по планам",money(plans.total));
+  if(recurring)pair(box(page,false,lavender,12),"Итого за месяц",money(plans.total));
+  if(tab==3)label(page,"Планы",18,ink).setTypeface(subheading);
   List<Integer> rows=new ArrayList<>(plans.indices);
   int planCount=rows.size();
   if(!recurring){
@@ -394,7 +391,16 @@ public class Main extends Activity {
     if((type==0||type==1)&&visible(r))rows.add(i);
    }
   }
-  for(int pos=0;pos<rows.size();pos++){
+  for(int pos=0;pos<=rows.size();pos++){
+   if(tab==3&&pos==planCount){
+    if(planCount==0)label(page,"На этот месяц планов нет",14,grey);
+    pair(box(page,false,lavender,12),"Итого по планам",money(plans.total));
+    button(box(page,false,0,0),"Запланировать расход",white,accent,()->edit(5,-1));
+    page.addView(new Space(this),new LinearLayout.LayoutParams(-1,dp(12)));
+    button(box(page,false,0,0),"Доход",ink,white,()->edit(1,-1));
+    button(box(page,false,0,0),"Расход",ink,white,()->edit(0,-1));
+   }
+   if(pos==rows.size())break;
    if(!recurring&&pos==planCount)label(box(page,false,0,0),"Операции",18,ink).setTypeface(subheading);
    int index=rows.get(pos);
    JSONArray r=data.optJSONArray(index);int type=r.optInt(0);
@@ -425,15 +431,45 @@ public class Main extends Activity {
   EditText name=field(),amount=field();
   name.setHint("Название");name.setSingleLine();amount.setHint("Сумма, ₽");amount.setInputType(8194);
   if(type!=3&&type!=4)form.addView(name);form.addView(amount);
-  EditText day=field();
   boolean dated=type!=3&&type!=4;
+  LocalDate initial=old!=null?month.atDay(Forecast.day(old,month)):tab==1?date:month.equals(YearMonth.now())?LocalDate.now():month.atDay(1);
+  if(type==5&&old==null&&initial.isBefore(LocalDate.now()))initial=LocalDate.now();
+  LocalDate[] chosen={initial};
+  int[] recurringDay={old==null?initial.getDayOfMonth():old.optInt(5)};
   if(dated){
-   label(form,(type==2?"День списания (1–31)":"Число месяца")+" · "+month.format(DateTimeFormatter.ofPattern("LLLL yyyy",ru)),14,grey);
-   day.setInputType(2);form.addView(day);
-   int n=old!=null?old.optInt(5):tab==1?date.getDayOfMonth():month.equals(YearMonth.now())?LocalDate.now().getDayOfMonth():1;
-   if(n>0)day.setText(""+n);
+   label(form,type==2?"День списания каждый месяц":"Дата",14,grey);
+   TextView pick=button(form,"",accent,lavender,()->{});
+   DateTimeFormatter fmt=DateTimeFormatter.ofPattern("d MMMM yyyy",ru);
+   Runnable refresh=()->pick.setText(type==2?(recurringDay[0]>0?recurringDay[0]+"-го числа":"Выбрать число"):chosen[0].format(fmt));
+   refresh.run();
+   pick.setOnClickListener(v->{
+    if(type==2){
+     LinearLayout grid=box(null,false,bg,8);
+     ScrollView container=new ScrollView(this);container.addView(grid);
+     AlertDialog days=new AlertDialog.Builder(this).setTitle("День списания").setView(container).setNegativeButton("Отмена",null).create();
+     for(int i=1;i<=31;i+=6){
+      LinearLayout line=box(grid,true,0,0);
+      for(int j=i;j<i+6;j++){
+       final int d=j;
+       if(d>31){Space space=new Space(this);line.addView(space);grow(space);continue;}
+       TextView cell=button(line,""+d,d==recurringDay[0]?white:ink,d==recurringDay[0]?accent:0,()->{
+        recurringDay[0]=d;refresh.run();days.dismiss();
+       });
+       cell.setPadding(0,0,0,0);grow(cell);
+      }
+     }
+     days.show();
+    }else{
+     LocalDate current=chosen[0];
+     DatePickerDialog calendar=new DatePickerDialog(this,(picker,y,m,d)->{
+      chosen[0]=LocalDate.of(y,m+1,d);refresh.run();
+     },current.getYear(),current.getMonthValue()-1,current.getDayOfMonth());
+     if(type==5&&old==null)calendar.getDatePicker().setMinDate(LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli());
+     calendar.show();
+    }
+   });
   }
-  if(type==4)label(form,"Сумма на обычные покупки за день. Прогноз вычитает её с завтрашнего дня дополнительно к платежам и планам. Укажите 0, чтобы отключить.",15,ink);
+  if(type==4)label(form,"Сумма на обычные покупки за день. Сегодня учитывается остаток лимита, далее — вся сумма. Укажите 0, чтобы отключить.",15,ink);
   if(type==2)label(form,"В коротких месяцах списание переносится на последний день.",14,grey);
   if(old!=null){name.setText(old.optString(2));amount.setText(BigDecimal.valueOf(old.optLong(3),2).stripTrailingZeros().toPlainString());}
   if(type==2)label(form,"С этого месяца и далее. Прошлые месяцы сохранятся.",14,grey);
@@ -446,19 +482,20 @@ public class Main extends Activity {
    long cents;
    try{cents=new BigDecimal(amount.getText().toString().trim().replace(',','.')).movePointRight(2).longValueExact();if(cents<(type==4?0:1)||cents>99999999999L)throw new Exception();}
    catch(Exception e){amount.setError("До 999 999 999,99 ₽");return;}
-   int n=0;
-   if(dated){
-    try{n=Integer.parseInt(day.getText().toString());}catch(Exception ignored){}
-    if(n<1||n>(type==2?31:month.lengthOfMonth())){day.setError("Проверьте число");return;}
-    if(type==5&&month.atDay(n).isBefore(LocalDate.now())&&old==null){day.setError("Выберите сегодня или будущую дату");return;}
-   }
+   boolean single=dated&&type!=2;
+   int n=single?chosen[0].getDayOfMonth():type==2?recurringDay[0]:0;
+   if(type==2&&n==0){Toast.makeText(this,"Выберите день списания",Toast.LENGTH_SHORT).show();return;}
+   if(type==5&&old==null&&chosen[0].isBefore(LocalDate.now())){Toast.makeText(this,"Выберите сегодня или будущую дату",Toast.LENGTH_SHORT).show();return;}
+   int period=single?Forecast.id(YearMonth.from(chosen[0])):type==4?0:m();
    String title=name.getText().toString().trim();
    if(title.isEmpty())title=types[type];
-   JSONArray r=new JSONArray().put(type).put(type==4?0:m()).put(title).put(cents).put(old==null?Integer.MAX_VALUE:old.optInt(4,Integer.MAX_VALUE)).put(n);
+   JSONArray r=new JSONArray().put(type).put(period).put(title).put(cents).put(old==null?Integer.MAX_VALUE:old.optInt(4,Integer.MAX_VALUE)).put(n);
    if(old!=null){
+    if(type==0&&"planned".equals(old.optString(6)))r.put("planned");
     for(int k=6;k<old.length();k++)if(Math.abs(old.optInt(k))>=m())r.put(old.optInt(k));
     truncate(index);
    }
+   if(single){date=chosen[0];month=YearMonth.from(date);}
    data.put(r);dialog.dismiss();commit();
   });
  }
@@ -474,7 +511,7 @@ public class Main extends Activity {
  }
  void complete(int index){
   new AlertDialog.Builder(this).setMessage("Перенести план в расходы на указанную дату? Сумма будет учтена один раз.").setPositiveButton("Да",(a,b)->{
-   try{data.optJSONArray(index).put(0,0);}catch(JSONException e){throw new IllegalStateException(e);}
+   try{data.optJSONArray(index).put(0,0).put(6,"planned");}catch(JSONException e){throw new IllegalStateException(e);}
    commit();
   }).setNegativeButton("Отмена",null).show();
  }
@@ -519,6 +556,6 @@ public class Main extends Activity {
    if(t==5)button(line,"В расход",accent,bg,()->complete(index));
   }
   if(count==0)label(page,"На этот день записей нет",15,ink);
-  label(page,"До начала учёта платежи не вычитаются. После даты списания платёж учитывается даже без галочки. Дневной лимит вычитается с завтрашнего дня включительно.",13,grey);
+  label(page,"До начала учёта платежи не вычитаются. После даты списания платёж учитывается даже без галочки. Сегодня вычитается остаток дневного лимита, далее — полный лимит.",13,grey);
  }
 }

@@ -35,7 +35,27 @@ class Forecast {
   int m=id(month);
   return !month.atDay(day(r,month)).isBefore(from)&&!(paid(r,-m)&&id(YearMonth.from(from))==m&&(r.optInt(0)==2||day(r,month)==from.getDayOfMonth()));
  }
+ static long remaining(JSONArray data,LocalDate today){
+  YearMonth month=YearMonth.from(today);
+  JSONArray a=anchor(data);
+  LocalDate from=a==null?LocalDate.MIN:start(a);
+  long limit=0,spent=0;
+  for(int i=0;i<data.length();i++){
+   JSONArray r=data.optJSONArray(i);
+   if(r.optInt(0)==4)limit=r.optLong(3);
+   if(r.optInt(0)==0&&r.optInt(1)==id(month)&&day(r,month)==today.getDayOfMonth()
+      &&included(r,month,from)&&!"planned".equals(r.optString(6)))spent+=r.optLong(3);
+  }
+  return Math.max(0,limit-spent);
+ }
+ static long current(JSONArray data,LocalDate today){
+  return calculate(data,today,today,true);
+ }
  static long balance(JSONArray data,LocalDate today,LocalDate target){
+  return calculate(data,today,target,false);
+ }
+ private static long calculate(JSONArray data,LocalDate today,LocalDate target,boolean current){
+
   JSONArray a=anchor(data);
   LocalDate from=a==null?LocalDate.of(1,1,1):start(a);
   long total=a==null?0:a.optLong(3);
@@ -43,17 +63,21 @@ class Forecast {
   for(int i=0;i<data.length();i++){
    JSONArray r=data.optJSONArray(i);long amount=r.optLong(3);int start=r.optInt(1);
    switch(r.optInt(0)){
-    case 4: total-=amount*Math.max(0,ChronoUnit.DAYS.between(today,target));break;
+    case 4:
+     if(!current&&!target.isBefore(today))
+      total-=remaining(data,today)+amount*ChronoUnit.DAYS.between(today,target);
+     break;
     case 2:
      int begin=Math.max(first,start),end=Math.min(last,r.optInt(4)-1);
      if(begin<=end&&!included(r,ym(begin),from))begin++;
      if(end>=begin){
       total-=amount*(end-begin+1L);
-      if(end==last && day(r,ym(last))>target.getDayOfMonth() && !(last==now&&paid(r,last)))total+=amount;
+      if(end==last && (day(r,ym(last))>target.getDayOfMonth()||current&&day(r,ym(last))==target.getDayOfMonth()) && !(last==now&&paid(r,last)))total+=amount;
      }
      break;
     case 6:case 3:break;
     default:
+     if(current&&r.optInt(0)==5&&start==last&&day(r,ym(last))==today.getDayOfMonth())break;
      if(start>=first&&included(r,ym(start),from)&&(start<last || start==last&&day(r,ym(last))<=target.getDayOfMonth()))
       total+=r.optInt(0)==1?amount:-amount;
    }
