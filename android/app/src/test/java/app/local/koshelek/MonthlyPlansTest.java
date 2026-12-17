@@ -31,4 +31,18 @@ public class MonthlyPlansTest {
   assertTrue(plans.indices.isEmpty());
   assertEquals(0,plans.total);
  }
+
+ @Test public void keepsEarlierPlansVisibleButCountsFromOpeningDay(){
+  JSONArray data=new JSONArray()
+    .put(row(5,id,20,200000)).put(row(5,id,10,100000))
+    .put(row(5,id,15,50000)).put(row(5,id-1,31,80000))
+    .put(row(5,id+1,1,70000));
+  Forecast.init(data,month.atDay(15),1000000);
+  MonthlyPlans plans=new MonthlyPlans(data,month);
+  assertEquals(Arrays.asList(1,2,0),plans.indices);
+  assertEquals(250000,plans.total);
+  assertEquals(1000000-plans.total,Forecast.balance(data,month.atDay(15),month.atEndOfMonth()));
+  assertEquals(0,new MonthlyPlans(data,month.minusMonths(1)).total);
+  assertEquals(70000,new MonthlyPlans(data,month.plusMonths(1)).total);
+ }
 }

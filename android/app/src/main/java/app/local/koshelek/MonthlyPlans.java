@@ -1,5 +1,6 @@
 package app.local.koshelek;
 
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -12,13 +13,15 @@ final class MonthlyPlans {
 
  MonthlyPlans(JSONArray data,YearMonth month){
   int id=Forecast.id(month);
+  JSONArray anchor=Forecast.anchor(data);
+  LocalDate from=anchor==null?LocalDate.MIN:Forecast.start(anchor);
   long sum=0;
   // Keep the original indices for editing and completing plans.
   for(int i=data.length()-1;i>=0;i--){
    JSONArray row=data.optJSONArray(i);
    if(row.optInt(0)!=5||row.optInt(1)!=id)continue;
    indices.add(i);
-   sum+=row.optLong(3);
+   if(Forecast.included(row,month,from))sum+=row.optLong(3);
   }
   total=sum;
   indices.sort(Comparator.comparingInt(i->{
