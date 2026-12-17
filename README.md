@@ -2,7 +2,7 @@
 
 Личный бюджет для Android 8.0 и новее.
 
-[Скачать APK](https://github.com/sosoekov/Inari/releases/latest/download/Inari.apk) · [История версий](https://github.com/sosoekov/Inari/releases)
+[Скачать APK](https://github.com/sosoekov/Inari/raw/refs/heads/main/Inari.apk) · [История версий](https://github.com/sosoekov/Inari/releases)
 
 Устанавливайте APK поверх предыдущей версии. Удаление приложения стирает записи и ключ шифрования.
 
