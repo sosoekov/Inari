@@ -385,7 +385,7 @@ public class Main extends Activity {
  }
  void section(boolean recurring){
   MonthlyPlans plans=new MonthlyPlans(data,month,recurring);
-  pair(box(page,false,lavender,12),recurring?"Итого за месяц":"Итого по планам",money(plans.total));
+  if(recurring||tab==3)pair(box(page,false,lavender,12),recurring?"Итого за месяц":"Итого по планам",money(plans.total));
   List<Integer> rows=new ArrayList<>(plans.indices);
   int planCount=rows.size();
   if(!recurring){
