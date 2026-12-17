@@ -1,0 +1,181 @@
+--- Main.smali
++++ Main.smali
+@@ -2380,6 +2380,8 @@
+ 
+     move-result-object v1
+ 
++    move-object/from16 v2, p0
++    invoke-virtual {v2, v1}, Lapp/local/koshelek/Main;->decorate(Landroid/app/AlertDialog;)V
+     .line 356
+     const/4 v2, -0x1
+ 
+@@ -3469,6 +3471,8 @@
+ 
+     move-result-object v9
+ 
++    move-object/from16 v0, p0
++    invoke-virtual {v0, v9}, Lapp/local/koshelek/Main;->decorate(Landroid/app/AlertDialog;)V
+     .line 418
+     const/4 v0, -0x1
+ 
+@@ -3571,7 +3575,7 @@
+ .end method
+ 
+ .method field()Landroid/widget/EditText;
+-    .locals 2
++    .locals 4
+ 
+     .line 39
+     new-instance v0, Landroid/widget/EditText;
+@@ -3586,6 +3590,22 @@
+ 
+     invoke-virtual {v0, v1}, Landroid/widget/EditText;->setFontFeatureSettings(Ljava/lang/String;)V
+ 
++    const v1, -0x111805
++    const/16 v2, 14
++    invoke-virtual {p0, v0, v1, v2}, Lapp/local/koshelek/Main;->style(Landroid/view/View;II)V
++    const v1, -0xcfd9c7
++    invoke-virtual {v0, v1}, Landroid/widget/EditText;->setTextColor(I)V
++    const v1, -0x97a190
++    invoke-virtual {v0, v1}, Landroid/widget/EditText;->setHintTextColor(I)V
++    new-instance v1, Landroid/widget/LinearLayout$LayoutParams;
++    const/4 v2, -1
++    const/4 v3, -2
++    invoke-direct {v1, v2, v3}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
++    const/16 v2, 8
++    invoke-virtual {p0, v2}, Lapp/local/koshelek/Main;->dp(I)I
++    move-result v2
++    iput v2, v1, Landroid/widget/LinearLayout$LayoutParams;->bottomMargin:I
++    invoke-virtual {v0, v1}, Landroid/widget/EditText;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
+     return-object v0
+ .end method
+ 
+@@ -5204,7 +5224,7 @@
+ .end method
+ 
+ .method section(Z)V
+-    .locals 16
++    .locals 18
+ 
+     .line 368
+     move-object/from16 v6, p0
+@@ -5215,6 +5235,9 @@
+ 
+     const/4 v9, 0x0
+ 
++    invoke-virtual {v6, v7}, Lapp/local/koshelek/Main;->displayOrder(Z)[J
++    move-result-object v0
++    move-object/16 v16, v0
+     if-nez v7, :cond_0
+ 
+     iget-object v0, v6, Lapp/local/koshelek/Main;->page:Landroid/widget/LinearLayout;
+@@ -5250,12 +5273,15 @@
+ 
+     sub-int/2addr v0, v10
+ 
+-    move v11, v0
++    move/from16 v11, v0
+ 
+     move v0, v9
+ 
+     :goto_0
+     if-ltz v11, :cond_9
++    move/16 v17, v11
++    aget-wide v1, v16, v11
++    long-to-int v11, v1
+ 
+     .line 371
+     iget-object v1, v6, Lapp/local/koshelek/Main;->data:Lorg/json/JSONArray;
+@@ -5439,7 +5465,7 @@
+     .line 370
+     :cond_8
+     :goto_4
+-    add-int/lit8 v11, v11, -0x1
++    add-int/lit8 v11, v17, -0x1
+ 
+     goto/16 :goto_0
+ 
+@@ -5983,3 +6009,83 @@
+ 
+     return-object p1
+ .end method
++
++.method displayOrder(Z)[J
++    .locals 14
++    iget-object v0, p0, Lapp/local/koshelek/Main;->data:Lorg/json/JSONArray;
++    invoke-virtual {v0}, Lorg/json/JSONArray;->length()I
++    move-result v1
++    new-array v2, v1, [J
++    const-wide/16 v3, 0
++    const/4 v5, 0
++    :loop
++    if-ge v5, v1, :done
++    # The renderer walks backwards. Keep the original index in the low word.
++    const/4 v6, 0
++    if-nez p1, :store
++    invoke-virtual {v0, v5}, Lorg/json/JSONArray;->optJSONArray(I)Lorg/json/JSONArray;
++    move-result-object v7
++    const/4 v8, 0
++    invoke-virtual {v7, v8}, Lorg/json/JSONArray;->optInt(I)I
++    move-result v8
++    const/4 v9, 5
++    if-ne v8, v9, :store
++    invoke-virtual {p0, v7}, Lapp/local/koshelek/Main;->visible(Lorg/json/JSONArray;)Z
++    move-result v8
++    if-eqz v8, :store
++    const/4 v8, 3
++    invoke-virtual {v7, v8}, Lorg/json/JSONArray;->optLong(I)J
++    move-result-wide v10
++    add-long/2addr v3, v10
++    const/4 v6, 1
++    invoke-virtual {v7, v9}, Lorg/json/JSONArray;->optInt(I)I
++    move-result v8
++    if-lez v8, :store
++    iget-object v8, p0, Lapp/local/koshelek/Main;->month:Ljava/time/YearMonth;
++    invoke-static {v7, v8}, Lapp/local/koshelek/Forecast;->day(Lorg/json/JSONArray;Ljava/time/YearMonth;)I
++    move-result v8
++    rsub-int/lit8 v6, v8, 33
++    :store
++    int-to-long v10, v6
++    const/16 v8, 32
++    shl-long/2addr v10, v8
++    int-to-long v12, v5
++    or-long/2addr v10, v12
++    aput-wide v10, v2, v5
++    add-int/lit8 v5, v5, 1
++    goto :loop
++    :done
++    if-nez p1, :finish
++    invoke-static {v2}, Ljava/util/Arrays;->sort([J)V
++    iget-object v0, p0, Lapp/local/koshelek/Main;->page:Landroid/widget/LinearLayout;
++    const/4 v1, 0
++    const v5, -0x111805
++    const/16 v6, 12
++    invoke-virtual {p0, v0, v1, v5, v6}, Lapp/local/koshelek/Main;->box(Landroid/widget/LinearLayout;ZII)Landroid/widget/LinearLayout;
++    move-result-object v0
++    const-string v1, "Итого по планам"
++    invoke-virtual {p0, v3, v4}, Lapp/local/koshelek/Main;->money(J)Ljava/lang/String;
++    move-result-object v5
++    invoke-virtual {p0, v0, v1, v5}, Lapp/local/koshelek/Main;->pair(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;)V
++    :finish
++    return-object v2
++.end method
++
++.method decorate(Landroid/app/AlertDialog;)V
++    .locals 4
++    invoke-virtual {p1}, Landroid/app/AlertDialog;->getWindow()Landroid/view/Window;
++    move-result-object v0
++    new-instance v1, Landroid/graphics/drawable/GradientDrawable;
++    invoke-direct {v1}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
++    const v2, -0x60a
++    invoke-virtual {v1, v2}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
++    const/16 v2, 24
++    invoke-virtual {p0, v2}, Lapp/local/koshelek/Main;->dp(I)I
++    move-result v2
++    int-to-float v3, v2
++    invoke-virtual {v1, v3}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadius(F)V
++    new-instance v3, Landroid/graphics/drawable/InsetDrawable;
++    invoke-direct {v3, v1, v2}, Landroid/graphics/drawable/InsetDrawable;-><init>(Landroid/graphics/drawable/Drawable;I)V
++    invoke-virtual {v0, v3}, Landroid/view/Window;->setBackgroundDrawable(Landroid/graphics/drawable/Drawable;)V
++    return-void
++.end method
