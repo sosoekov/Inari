@@ -2,6 +2,7 @@ package app.local.koshelek;
 import android.app.*;
 import android.os.Bundle;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
@@ -36,7 +37,24 @@ public class Main extends Activity {
     .setFontVariationSettings("'wght' "+w).setFallback("sans-serif").build();
  }
  EditText field(){
-  EditText e=new EditText(this);e.setTypeface(regular);e.setFontFeatureSettings("'tnum' 1");return e;
+  EditText e=new EditText(this);e.setTypeface(regular);e.setFontFeatureSettings("'tnum' 1");
+  style(e,lavender,14);e.setTextColor(ink);e.setHintTextColor(grey);
+  LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+  lp.topMargin=dp(8);e.setLayoutParams(lp);
+  return e;
+ }
+ AlertDialog showForm(AlertDialog.Builder builder){
+  AlertDialog dialog=builder.create();
+  GradientDrawable panel=new GradientDrawable();
+  panel.setColor(bg);panel.setCornerRadius(dp(24));
+  dialog.getWindow().setBackgroundDrawable(new InsetDrawable(panel,dp(16)));
+  dialog.show();
+  for(int action:new int[]{-1,-2,-3}){
+   Button button=dialog.getButton(action);
+   button.setTypeface(medium);button.setAllCaps(false);
+   button.setTextColor(action==-3?red:accent);
+  }
+  return dialog;
  }
  TextView entry(LinearLayout parent,JSONArray r){
   String value=caption(r);
@@ -352,7 +370,8 @@ public class Main extends Activity {
  void correct(JSONArray a){
   EditText input=field();input.setInputType(12290);
   input.setText(BigDecimal.valueOf(a.optLong(3),2).toPlainString());
-  AlertDialog d=new AlertDialog.Builder(this).setTitle("Начальный баланс").setMessage("Исправить исходную сумму без изменения даты начала учёта").setView(input).setPositiveButton("Сохранить",null).setNegativeButton("Отмена",null).show();
+  LinearLayout form=box(null,false,0,20);form.addView(input);
+  AlertDialog d=showForm(new AlertDialog.Builder(this).setTitle("Начальный баланс").setMessage("Исправить исходную сумму без изменения даты начала учёта").setView(form).setPositiveButton("Сохранить",null).setNegativeButton("Отмена",null));
   d.getButton(-1).setOnClickListener(v->{
    try{
     long n=new BigDecimal(input.getText().toString().trim().replace(',','.')).movePointRight(2).longValueExact();
@@ -365,12 +384,22 @@ public class Main extends Activity {
   LinearLayout row=box(card,true,0,0);grow(label(row,name,15,ink));label(row,value,17,value.startsWith("-")?red:ink);
  }
  void section(boolean recurring){
-  if(!recurring)label(box(page,false,0,0),"Операции",18,ink).setTypeface(subheading);
-  int count=0;
+  List<Integer> rows=new ArrayList<>();
+  if(!recurring){
+   MonthlyPlans plans=new MonthlyPlans(data,month);
+   pair(box(page,false,lavender,12),"Итого по планам",money(plans.total));
+   rows.addAll(plans.indices);
+  }
+  int planCount=rows.size();
   for(int i=data.length()-1;i>=0;i--){
    JSONArray r=data.optJSONArray(i);int type=r.optInt(0);
-   if(type==3||type==4||!visible(r)||(type==2)!=recurring)continue;
-   count++;final int index=i;
+   if(type==3||type==4||type==5||!visible(r)||(type==2)!=recurring)continue;
+   rows.add(i);
+  }
+  for(int pos=0;pos<rows.size();pos++){
+   if(!recurring&&pos==planCount)label(box(page,false,0,0),"Операции",18,ink).setTypeface(subheading);
+   int index=rows.get(pos);
+   JSONArray r=data.optJSONArray(index);int type=r.optInt(0);
    LinearLayout row=box(page,true,white,12);
    TextView name=entry(row,r);grow(name);
    label(row,(type==1?"+ ":type==0?"− ":"")+money(r.optLong(3)),17,type==1?accent:ink);
@@ -385,7 +414,7 @@ public class Main extends Activity {
    }
    row.setOnClickListener(v->edit(type,index));
   }
-  if(count==0)label(page,recurring?"Добавьте подписку, аренду или кредит.":"Здесь появятся доходы и разовые расходы.",14,grey);
+  if(rows.isEmpty())label(page,recurring?"Добавьте подписку, аренду или кредит.":"Здесь появятся доходы и разовые расходы.",14,grey);
   else label(page,recurring?"Галочка означает, что платёж внесён.":"Нажмите на запись, чтобы изменить её.",13,grey);
  }
  void commit(){
@@ -394,7 +423,7 @@ public class Main extends Activity {
  }
  void edit(int type,int index){
   JSONArray old=index<0?null:data.optJSONArray(index);
-  LinearLayout form=box(null,false,white,20);
+  LinearLayout form=box(null,false,0,20);
   EditText name=field(),amount=field();
   name.setHint("Название");name.setSingleLine();amount.setHint("Сумма, ₽");amount.setInputType(8194);
   if(type!=3&&type!=4)form.addView(name);form.addView(amount);
@@ -414,7 +443,7 @@ public class Main extends Activity {
   ScrollView wrap=new ScrollView(this);wrap.addView(form);
   AlertDialog.Builder builder=new AlertDialog.Builder(this).setTitle(types[type]).setView(wrap).setPositiveButton("Сохранить",null).setNegativeButton("Отмена",null);
   if(old!=null&&type!=4)builder.setNeutralButton(type==2?"Завершить":"Удалить",(d,i)->new AlertDialog.Builder(this).setMessage(type==2?"Убрать платёж с выбранного месяца и далее, включая отметки об оплате?":"Удалить запись?").setPositiveButton("Да",(a,b)->{truncate(index);commit();}).setNegativeButton("Отмена",null).show());
-  AlertDialog dialog=builder.show();
+  AlertDialog dialog=showForm(builder);
   dialog.getButton(-1).setOnClickListener(v->{
    long cents;
    try{cents=new BigDecimal(amount.getText().toString().trim().replace(',','.')).movePointRight(2).longValueExact();if(cents<(type==4?0:1)||cents>99999999999L)throw new Exception();}
