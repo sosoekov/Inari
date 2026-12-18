@@ -1,5 +1,9 @@
 package app.local.koshelek;
 import android.app.*;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Bundle;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
@@ -80,7 +84,11 @@ public class Main extends Activity {
  public void onCreate(Bundle state){
   super.onCreate(state);small=weight(400);regular=weight(500);medium=weight(600);bold=weight(800);heading=font("onest.ttf",700);subheading=font("onest.ttf",600);logo=android.graphics.Typeface.createFromAsset(getAssets(),"unbounded.ttf");getWindow().addFlags(8192);
   getWindow().getDecorView().setSystemUiVisibility(8208);
-  if(state!=null){month=YearMonth.parse(state.getString("m"));date=LocalDate.parse(state.getString("date"));tab=state.getInt("tab");}
+  if(state!=null){
+   month=YearMonth.parse(state.getString("m"));date=LocalDate.parse(state.getString("date"));tab=state.getInt("tab");
+   String renderedDate=state.getString("lastDrawnDate");
+   if(renderedDate!=null)lastDrawnDate=LocalDate.parse(renderedDate);
+  }
   vault=new Vault(getNoBackupFilesDir());
   try{data=vault.open();Forecast.migrate(data);}catch(Exception e){
    new AlertDialog.Builder(this).setMessage("Не удалось открыть зашифрованные данные. Файл оставлен без изменений.").setCancelable(false).setPositiveButton("Закрыть",(d,i)->finish()).show();return;
@@ -88,7 +96,33 @@ public class Main extends Activity {
   draw();
   Updates.auto(this);
  }
- protected void onSaveInstanceState(Bundle s){super.onSaveInstanceState(s);s.putString("date",date.toString());s.putInt("tab",tab);s.putString("m",month.toString());}
+ private LocalDate lastDrawnDate;
+ private final BroadcastReceiver dateChanges=new BroadcastReceiver(){
+  public void onReceive(Context context,Intent intent){refreshDate();}
+ };
+ @Override protected void onStart(){
+  super.onStart();
+  IntentFilter filter=new IntentFilter(Intent.ACTION_DATE_CHANGED);
+  filter.addAction(Intent.ACTION_TIME_CHANGED);
+  filter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+  registerReceiver(dateChanges,filter);
+ }
+ @Override protected void onResume(){
+  super.onResume();
+  refreshDate();
+ }
+ @Override protected void onStop(){
+  unregisterReceiver(dateChanges);
+  super.onStop();
+ }
+ private void refreshDate(){
+  if(lastDrawnDate!=null&&!lastDrawnDate.equals(LocalDate.now()))draw();
+ }
+ protected void onSaveInstanceState(Bundle s){
+  super.onSaveInstanceState(s);
+  s.putString("date",date.toString());s.putInt("tab",tab);s.putString("m",month.toString());
+  if(lastDrawnDate!=null)s.putString("lastDrawnDate",lastDrawnDate.toString());
+ }
  String money(long v){return String.format(ru,v%100==0?"%,.0f ₽":"%,.2f ₽",BigDecimal.valueOf(v,2));}
  int m(){return month.getYear()*12+month.getMonthValue();}
  boolean paid(JSONArray r){for(int j=6;j<r.length();j++)if(r.optInt(j)==m())return true;return false;}
@@ -241,6 +275,12 @@ public class Main extends Activity {
  LocalDate date=LocalDate.now();
  int tab;
  void draw(){
+  LocalDate today=LocalDate.now();
+  if(lastDrawnDate!=null&&!lastDrawnDate.equals(today)){
+   if(date.equals(lastDrawnDate)){date=today;month=YearMonth.from(today);}
+   else if(tab==0&&month.equals(YearMonth.from(lastDrawnDate)))month=YearMonth.from(today);
+  }
+  lastDrawnDate=today;
   if(!YearMonth.from(date).equals(month))date=month.atDay(1);
 
   LinearLayout root=box(null,false,bg,0);
@@ -510,8 +550,12 @@ public class Main extends Activity {
   return r.optString(2)+"\n"+(!Forecast.included(r,month,Forecast.start(Forecast.anchor(data)))?"Вне расчёта · ":"")+(r.optInt(5)==0?"Укажите день":month.atDay(Forecast.day(r,month)).format(DateTimeFormatter.ofPattern("d MMM",ru)))+(t==5?" · план":t==2&&paid(r)?" · оплачено":"");
  }
  void complete(int index){
-  new AlertDialog.Builder(this).setMessage("Перенести план в расходы на указанную дату? Сумма будет учтена один раз.").setPositiveButton("Да",(a,b)->{
-   try{data.optJSONArray(index).put(0,0).put(6,"planned");}catch(JSONException e){throw new IllegalStateException(e);}
+  LocalDate expenseDate=LocalDate.now();
+  JSONArray plan=data.optJSONArray(index);
+  new AlertDialog.Builder(this).setMessage("Перенести план в расходы за "+expenseDate.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))+"? Сумма будет учтена один раз.").setPositiveButton("Да",(a,b)->{
+   try{Forecast.completePlan(plan,expenseDate);}catch(JSONException e){throw new IllegalStateException(e);}
+   date=expenseDate;
+   month=YearMonth.from(expenseDate);
    commit();
   }).setNegativeButton("Отмена",null).show();
  }
