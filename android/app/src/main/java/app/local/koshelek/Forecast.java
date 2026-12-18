@@ -54,6 +54,10 @@ class Forecast {
  static long balance(JSONArray data,LocalDate today,LocalDate target){
   return calculate(data,today,target,false);
  }
+ static void completePlan(JSONArray plan,LocalDate date)throws JSONException{
+  if(plan.optInt(0)!=5)return;
+  plan.put(0,0).put(1,id(YearMonth.from(date))).put(5,date.getDayOfMonth()).put(6,"planned");
+ }
  private static long calculate(JSONArray data,LocalDate today,LocalDate target,boolean current){
 
   JSONArray a=anchor(data);
@@ -76,8 +80,15 @@ class Forecast {
      }
      break;
     case 6:case 3:break;
+    case 5:
+     // Uncompleted plans affect forecasts only from today onward.
+     if(!current&&start>=now&&start<=last){
+      YearMonth month=ym(start);
+      LocalDate scheduled=month.atDay(day(r,month));
+      if(!scheduled.isBefore(today)&&!scheduled.isAfter(target)&&included(r,month,from))total-=amount;
+     }
+     break;
     default:
-     if(current&&r.optInt(0)==5&&start==last&&day(r,ym(last))==today.getDayOfMonth())break;
      if(start>=first&&included(r,ym(start),from)&&(start<last || start==last&&day(r,ym(last))<=target.getDayOfMonth()))
       total+=r.optInt(0)==1?amount:-amount;
    }
